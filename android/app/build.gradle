@@ -1,0 +1,43 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.nyra.diary'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.nyra.diary'
+        minSdk 24
+        targetSdk 34
+        versionCode (System.getenv('GITHUB_RUN_NUMBER') ? System.getenv('GITHUB_RUN_NUMBER').toInteger() : 1)
+        versionName '1.0.' + (System.getenv('GITHUB_RUN_NUMBER') ?: '0')
+    }
+
+    def ksFile = file('nyra-release.jks')
+    def hasKey = ksFile.exists() && System.getenv('KEYSTORE_PASSWORD')
+
+    signingConfigs {
+        if (hasKey) {
+            nyra {
+                storeFile ksFile
+                storePassword System.getenv('KEYSTORE_PASSWORD')
+                keyAlias System.getenv('KEY_ALIAS') ?: 'nyra'
+                keyPassword System.getenv('KEYSTORE_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            // Pakai kunci NYRA dari GitHub Secrets jika ada; jika belum, pakai kunci debug sementara.
+            signingConfig hasKey ? signingConfigs.nyra : signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
