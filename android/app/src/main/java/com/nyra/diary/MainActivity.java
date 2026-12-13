@@ -81,6 +81,19 @@ public class MainActivity extends Activity {
 
     private class Bridge {
         @JavascriptInterface
+        public String getVersion() {
+            try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; }
+            catch (Exception e) { return "1.0"; }
+        }
+
+        @JavascriptInterface
+        public void openUrl(final String url) {
+            runOnUiThread(() -> {
+                try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); } catch (Exception ignored) { }
+            });
+        }
+
+        @JavascriptInterface
         public void setBar(final String color, final boolean light) {
             runOnUiThread(() -> MainActivity.this.setBar(color, light));
         }

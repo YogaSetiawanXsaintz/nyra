@@ -48,6 +48,7 @@ var BL = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 
 var EVENT_CATS = { Perayaan:['#FDE3D3', '#6B3A22'], Keluarga:['#FBDDE8', '#7A2D4C'], Perjalanan:['#DCEFFC', '#1E5A85'], Diriku:['#E6E0FA', '#4A3C7A'], Kerja:['#D5F2E6', '#1F6B4F'] };
 var HABIT_COLORS = [['#DCEFFC', '#1E5A85'], ['#E6E0FA', '#55409A'], ['#D5F2E6', '#1F6B4F'], ['#FBDDE8', '#9A2F5A'], ['#FDE3D3', '#8A4220']];
 
+var ACT_LATE = [];
 var IC = {
   back:'<path d="m15 18-6-6 6-6"/>', next:'<path d="m9 18 6-6-6-6"/>', plus:'<path d="M12 5v14M5 12h14"/>', x:'<path d="M18 6 6 18M6 6l12 12"/>',
   home:'<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1Z"/>',
@@ -76,6 +77,52 @@ var IC = {
 };
 var TOPIC_IC = { harian:'pen', syukur:'heart', refleksi:'bulb', curhat:'chat', template:'book' };
 function ic(n, s, w) { return '<svg aria-hidden="true" width="' + (s || 20) + '" height="' + (s || 20) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' + (w || 2) + '" stroke-linecap="round" stroke-linejoin="round">' + (IC[n] || '') + '</svg>'; }
+
+/* ---------- Versi & pembaruan ---------- */
+var REPO = 'YogaSetiawanXsaintz/nyra';
+var WHATSNEW = ['Nomor versi asli dari APK ditampilkan di Profil', 'Pemberitahuan otomatis saat ada versi baru NYRA', 'Catatan "Apa yang baru" untuk setiap versi'];
+function appVersion() { try { if (window.NyraAndroid && NyraAndroid.getVersion) return String(NyraAndroid.getVersion()); } catch (e) {} return window.NYRA_VERSION || '1.0'; }
+function verNum(v) { return String(v || '').replace(/^v/i, '').split('.').map(function (x) { return parseInt(x, 10) || 0; }); }
+function newer(a, b) { var x = verNum(a), y = verNum(b); for (var i = 0; i < Math.max(x.length, y.length); i++) { var d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0; } return false; }
+var UPD = { latest: null, checking: false, error: false };
+function checkUpdate(manual) {
+  if (UPD.checking) return;
+  UPD.checking = true; UPD.error = false; if (manual) render.keep = true, render();
+  fetch('https://api.github.com/repos/' + REPO + '/releases/latest', { headers: { Accept: 'application/vnd.github+json' } })
+    .then(function (r) { if (!r.ok) throw 0; return r.json(); })
+    .then(function (d) {
+      var apk = (d.assets || []).filter(function (a) { return /\.apk$/i.test(a.name); })[0];
+      UPD.latest = { tag: d.tag_name, notes: String(d.body || '').split('---')[0].trim(), url: apk ? apk.browser_download_url : d.html_url, page: d.html_url, date: d.published_at };
+      S.ui.lastCheck = Date.now(); S.ui.latest = UPD.latest; save();
+    })
+    .catch(function () { UPD.error = true; })
+    .then(function () {
+      UPD.checking = false; var r = route().name;
+      if (r === 'home' || r === 'profile') { render.keep = true; render(); }
+      if (manual) toast(UPD.error ? 'Tidak bisa memeriksa. Cek koneksi internet.' : hasUpdate() ? 'Versi baru tersedia: ' + UPD.latest.tag : 'NYRA sudah versi terbaru');
+    });
+}
+function hasUpdate() { return !!(UPD.latest && newer(UPD.latest.tag, appVersion())); }
+function openUrl(u) { try { if (window.NyraAndroid && NyraAndroid.openUrl) { NyraAndroid.openUrl(u); return; } } catch (e) {} window.open(u, '_blank'); }
+function updateBanner() {
+  if (!hasUpdate() || S.ui.skip === UPD.latest.tag) return '';
+  return '<div style="background:var(--accent);color:var(--onAccent);border-radius:18px;padding:14px 16px;display:flex;align-items:center;gap:12px"><span style="width:40px;height:40px;border-radius:14px;background:rgba(255,255,255,.2);display:flex;align-items:center;justify-content:center;flex-shrink:0">' + ic('download', 20) + '</span><span style="flex:1;display:flex;flex-direction:column;gap:2px"><b style="font-size:15px">Pembaruan tersedia</b><small style="font-size:12px;opacity:.9">NYRA ' + esc(UPD.latest.tag) + ' siap dipasang</small></span><button data-act="upd" style="height:36px;padding:0 14px;border-radius:12px;background:var(--onAccent);color:var(--accent);font-size:13px;font-weight:800">Lihat</button></div>';
+}
+ACT_LATE.push(function () {
+  ACT.upd = function () {
+    var L = UPD.latest, notes = (L.notes || 'Perbaikan dan peningkatan kecil.').split(/\n+/).filter(function (x) { return x.trim(); });
+    openModal('<div class="row"><span style="width:52px;height:52px;border-radius:18px;background:var(--soft2);color:var(--accentInk);display:flex;align-items:center;justify-content:center">' + ic('download', 24) + '</span><div><h2 class="h2" style="font-size:18px">NYRA ' + esc(L.tag) + '</h2><div class="sub">Versi kamu sekarang: v' + esc(appVersion()) + '</div></div></div>' +
+      '<div class="card" style="display:flex;flex-direction:column;gap:8px"><b style="font-size:14px">Apa yang baru</b>' + notes.map(function (n) { return '<div class="row" style="align-items:flex-start;gap:8px;font-size:14px;line-height:1.45"><i class="dot" style="background:var(--accent);margin-top:7px;flex-shrink:0"></i><span>' + esc(n.replace(/^[-*•]\s*/, '')) + '</span></div>'; }).join('') + '</div>' +
+      '<p class="sub" style="margin:0;font-size:12px;line-height:1.5">Setelah file terunduh, buka file APK-nya lalu pilih <b>Perbarui</b>. Isi diary tetap aman.</p>' +
+      '<button class="btn" data-act="upddl">' + ic('download', 18) + 'Unduh pembaruan</button><button class="btn ghost" data-act="updskip">Nanti saja</button>');
+  };
+  ACT.upddl = function () { openUrl(UPD.latest.url); closeModal(); };
+  ACT.updskip = function () { S.ui.skip = UPD.latest.tag; save(); closeModal(); render.keep = true; render(); };
+  ACT.updcheck = function () { checkUpdate(true); };
+  ACT.whatsnew = function () {
+    openModal('<h2 class="h2" style="font-size:18px">Apa yang baru di v' + esc(appVersion()) + '</h2><div class="card" style="display:flex;flex-direction:column;gap:8px">' + WHATSNEW.map(function (n) { return '<div class="row" style="align-items:flex-start;gap:8px;font-size:14px;line-height:1.45"><i class="dot" style="background:var(--accent);margin-top:7px;flex-shrink:0"></i><span>' + esc(n) + '</span></div>'; }).join('') + '</div><button class="btn" data-act="mclose">Oke</button>');
+  };
+});
 
 /* ---------- Penyimpanan ---------- */
 var KEY = 'nyra.v1';
@@ -186,7 +233,7 @@ VIEWS.home = function () {
     var t = TOPICS[k];
     return '<button data-act="new" data-topic="' + k + '" style="background:' + t.bg + ';color:' + t.fg + ';border-radius:18px;padding:14px;display:flex;flex-direction:column;gap:8px;text-align:left">' + ic(TOPIC_IC[k], 22) + '<span style="font-size:15px;font-weight:700">' + t.name + '</span><span style="font-size:12px;opacity:.85">' + t.sub + '</span></button>';
   }).join('');
-  return '<div class="screen pad-nav">' +
+  return '<div class="screen pad-nav">' + updateBanner() +
     '<div class="between" style="align-items:center"><div><div class="sub">' + longDate(Date.now()) + '</div><h1 class="h1" style="font-size:24px">Selamat ' + greet() + (name ? ', ' + esc(name) : '') + '</h1></div>' +
     '<button class="ibtn box" data-act="go" data-to="stats" aria-label="Analitik">' + ic('chart') + '</button></div>' +
     '<div style="background:var(--soft2);border-radius:22px;padding:18px;display:flex;flex-direction:column;gap:14px">' +
@@ -561,7 +608,11 @@ VIEWS.profile = function () {
       (st.pin ? li('unlock', '#FBE3E6', '#9F1D35', 'Hapus PIN', 'Tulisan tersegel jadi terbuka', '', 'pinoff') : '') +
       li('eyeoff', '#D5F2E6', '#1F6B4F', 'Mode tersembunyi', 'Samarkan isi tulisan di Jurnal', '<span class="sw' + (S.ui.hide ? ' on' : '') + '" role="switch" aria-checked="' + S.ui.hide + '"><i></i></span>', 'hide2') + '</div>' +
     '<h2 class="h2">Cadangan</h2><div class="list">' + li('download', '#DCEFFC', '#1E5A85', 'Ekspor cadangan', 'Simpan semua data sebagai teks', chev, 'export') + li('upload', '#FDE3D3', '#8A4220', 'Pulihkan cadangan', 'Tempel teks cadangan', chev, 'import') + '</div>' +
-    '<div class="sub" style="text-align:center;font-size:12px;padding-top:6px">NYRA 1.0 · Semua data tersimpan hanya di HP ini.</div>' +
+    '<h2 class="h2">Tentang</h2><div class="list">' +
+      li('download', hasUpdate() ? 'var(--accent)' : '#DCEFFC', hasUpdate() ? 'var(--onAccent)' : '#1E5A85', hasUpdate() ? 'Pembaruan tersedia: ' + esc(UPD.latest.tag) : 'Periksa pembaruan', UPD.checking ? 'Memeriksa…' : hasUpdate() ? 'Ketuk untuk melihat dan mengunduh' : (S.ui.lastCheck ? 'Terakhir dicek ' + shortDate(S.ui.lastCheck) + ' ' + hhmm(S.ui.lastCheck) : 'Cek versi terbaru di GitHub'), hasUpdate() ? '<span class="tag" style="background:var(--accent);color:var(--onAccent)">Baru</span>' : chev, hasUpdate() ? 'upd' : 'updcheck') +
+      li('star', '#FDE3D3', '#8A4220', 'Apa yang baru', 'Perubahan di versi ini', chev, 'whatsnew') +
+      li('info', '#E6E0FA', '#55409A', 'Versi aplikasi', 'NYRA v' + esc(appVersion()), '', '') + '</div>' +
+    '<div class="sub" style="text-align:center;font-size:12px;padding-top:6px">NYRA v' + esc(appVersion()) + ' · Semua data tersimpan hanya di HP ini.</div>' +
     '</div>' + nav('profile');
 };
 ACT.theme = function (el) { S.settings.theme = el.dataset.v; save(); applyTheme(); render.keep = true; render(); };
@@ -638,11 +689,17 @@ document.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' && e
 document.addEventListener('visibilitychange', function () { if (document.hidden) save(true); });
 
 /* ---------- Mulai ---------- */
+ACT_LATE.forEach(function (f) { f(); });
 S = load();
 S.ui = S.ui || { hide: !!S.settings.hide };
 applyTheme();
 if (!location.hash) history.replaceState(null, '', '#home');
+if (S.ui.latest) UPD.latest = S.ui.latest;
 render();
+var curV = appVersion();
+if (S.ui.seenVer && S.ui.seenVer !== curV) setTimeout(function () { ACT.whatsnew(); }, 1600);
+S.ui.seenVer = curV; save();
+if (!S.ui.lastCheck || Date.now() - S.ui.lastCheck > 6 * 3600000) setTimeout(function () { checkUpdate(false); }, 2500);
 setTimeout(function () { var s = document.getElementById('splash'); if (s) { s.classList.add('hide'); setTimeout(function () { s.remove(); }, 450); } }, 1300);
 window.__nyra = { get state() { return S; }, render: render, go: go };
 })();
