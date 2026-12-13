@@ -15,15 +15,15 @@ android {
     }
 
     def ksFile = file('nyra-release.jks')
-    def hasKey = ksFile.exists() && System.getenv('KEYSTORE_PASSWORD')
+    def hasKey = ksFile.exists() && System.getenv('NYRA_KS_PASS')
 
     signingConfigs {
         if (hasKey) {
             nyra {
                 storeFile ksFile
-                storePassword System.getenv('KEYSTORE_PASSWORD')
-                keyAlias System.getenv('KEY_ALIAS') ?: 'nyra'
-                keyPassword System.getenv('KEYSTORE_PASSWORD')
+                storePassword System.getenv('NYRA_KS_PASS')
+                keyAlias System.getenv('NYRA_KEY_ALIAS') ?: 'nyra'
+                keyPassword System.getenv('NYRA_KS_PASS')
             }
         }
     }
